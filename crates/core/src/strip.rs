@@ -409,9 +409,12 @@ impl CleanReport {
         let mut return_patched = original_deployed_runtime_len == new_deployed_runtime_len;
         for pos in return_positions {
             let pushes = collect_previous_pushes(&init_bytes, pos, 4);
+            // `PUSH <offset>; ADD` is an immutable reference whose remapped
+            // offset may coincide with either runtime length.
             if let Some(info) = pushes.iter().find(|info| {
-                info.value == original_deployed_runtime_len
-                    || info.value == new_deployed_runtime_len
+                (info.value == original_deployed_runtime_len
+                    || info.value == new_deployed_runtime_len)
+                    && init_bytes.get(info.pos + 1 + info.width) != Some(&0x01)
             }) {
                 if info.value == original_deployed_runtime_len {
                     write_push_value(&mut init_bytes, info, new_deployed_runtime_len)?;
@@ -730,6 +733,34 @@ mod tests {
         let rebuilt = report.reassemble(&clean);
 
         assert_eq!(rebuilt, bytes);
+    }
+
+    #[test]
+    fn immutable_ref_matching_runtime_length_is_not_patched_as_length() {
+        // PUSH1 len; DUP1; PUSH1 0x10; PUSH0; CODECOPY;
+        // PUSH1 0x2a; PUSH0; PUSH1 imm; ADD; MSTORE; PUSH0; RETURN
+        let init = [
+            0x60, 0x30, 0x80, 0x60, 0x10, 0x5f, 0x39, 0x60, 0x2a, 0x5f, 0x60, 0x05, 0x01, 0x52,
+            0x5f, 0xf3,
+        ];
+        let sections = vec![
+            section(SectionKind::Init, 0, 0x10),
+            section(SectionKind::Runtime, 0x10, 0x30),
+        ];
+
+        // The immutable moves to exactly the old, then the new runtime length.
+        for imm in [0x30, 0x38] {
+            let mut bytes = init.to_vec();
+            bytes.extend_from_slice(&[0x5b; 0x30]);
+            let (_, mut report) = strip_bytecode(&bytes, &sections).unwrap();
+            report
+                .patch_init_immutable_refs(&|offset| (offset == 0x05).then_some(imm))
+                .unwrap();
+            let rebuilt = report.reassemble(&[0x5b; 0x38]);
+
+            assert_eq!(rebuilt[1], 0x38, "runtime length");
+            assert_eq!(rebuilt[11], imm as u8, "immutable offset");
+        }
     }
 
     #[test]
