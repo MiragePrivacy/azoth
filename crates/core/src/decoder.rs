@@ -2,6 +2,7 @@
 
 use crate::Opcode;
 use crate::result::Error;
+#[cfg(feature = "heimdall-decoder")]
 use heimdall::{DisassemblerArgsBuilder, disassemble};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -55,17 +56,20 @@ pub async fn decode_bytecode(
     let mut hash = [0u8; 32];
     keccak.finalize(&mut hash);
 
-    let target_arg = format!("0x{}", hex::encode(&bytes));
-    let args = DisassemblerArgsBuilder::new()
-        .target(target_arg)
-        .output("print".into())
-        .decimal_counter(false)
-        .build()
-        .map_err(|e| Error::Heimdall(e.to_string()))?;
-
-    let asm = disassemble(args)
-        .await
-        .map_err(|e| Error::Heimdall(e.to_string()))?;
+    #[cfg(feature = "heimdall-decoder")]
+    let asm = {
+        let args = DisassemblerArgsBuilder::new()
+            .target(format!("0x{}", hex::encode(&bytes)))
+            .output("print".into())
+            .decimal_counter(false)
+            .build()
+            .map_err(|e| Error::Heimdall(e.to_string()))?;
+        disassemble(args)
+            .await
+            .map_err(|e| Error::Heimdall(e.to_string()))?
+    };
+    #[cfg(not(feature = "heimdall-decoder"))]
+    let asm = replay_assembly(&bytes);
 
     let instructions = parse_assembly(&asm)?;
 
@@ -79,6 +83,61 @@ pub async fn decode_bytecode(
         asm,
         bytes,
     ))
+}
+
+// Match the raw-byte disassembly of Heimdall 0.9.0, including its legacy
+// unknown marker and its treatment of an incomplete PUSH at the end.
+#[cfg(any(not(feature = "heimdall-decoder"), test))]
+fn replay_assembly(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut asm = String::new();
+    let mut pc = 0;
+    while let Some(&byte) = bytes.get(pc) {
+        let size = if (0x60..=0x7f).contains(&byte) {
+            usize::from(byte - 0x5f)
+        } else {
+            0
+        };
+        let Some(immediate) = bytes.get(pc + 1..pc + 1 + size) else {
+            break;
+        };
+        let opcode = match byte {
+            0x20 => "SHA3".into(),
+            0x44 => "PREVRANDAO".into(),
+            0x00..=0x0b
+            | 0x10..=0x1d
+            | 0x30..=0x4a
+            | 0x50..=0xa4
+            | 0xf0..=0xf5
+            | 0xfa
+            | 0xfd..=0xff => Opcode::from_byte(byte).name(),
+            _ => "unknown".into(),
+        };
+        let _ = writeln!(asm, "{pc:06x} {opcode} {}", hex::encode(immediate));
+        pc += 1 + size;
+    }
+    asm
+}
+
+#[cfg(all(test, feature = "heimdall-decoder"))]
+#[tokio::test]
+async fn portable_disassembly_matches_heimdall() {
+    // Include each byte at an opcode boundary, including every complete PUSH.
+    let mut bytes = Vec::new();
+    for opcode in 0u8..=255 {
+        bytes.push(opcode);
+        if (0x60..=0x7f).contains(&opcode) {
+            bytes.extend(0..opcode - 0x5f);
+        }
+    }
+    bytes.extend([0x61, 0x11]); // truncated PUSH2
+    assert_eq!(
+        replay_assembly(&bytes),
+        decode_bytecode(&hex::encode(&bytes), false)
+            .await
+            .unwrap()
+            .2
+    );
 }
 
 /// Parses Heimdall assembly output into structured instructions.

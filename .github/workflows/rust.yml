@@ -27,5 +27,9 @@ jobs:
         run: cargo clippy --all -- -D warnings
       - name: build
         run: cargo build --all --all-features --release
+      - name: Check portable replay on Nomad's SGX target
+        run: |
+          rustup toolchain install nightly-2026-07-19 --profile minimal --target x86_64-fortanix-unknown-sgx
+          cargo +nightly-2026-07-19 check --locked --target x86_64-fortanix-unknown-sgx -p azoth-transform --no-default-features
       - name: nextest run
         run: cargo nextest run --release --all --no-fail-fast

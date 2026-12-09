@@ -25,6 +25,18 @@ Azoth is under active development: the parsing pipeline, CFG builder, and severa
 
 Azoth is available through a command-line interface. This could be used for local development, testing, and experimentation with bytecode obfuscation.
 
+### Replay without host networking
+
+Consumers of `azoth-transform` can set `default-features = false` to use
+the portable bytecode decoder instead of Heimdall. The default CLI and API
+path is unchanged. For compatible releases, pin the same Azoth revision,
+artifacts and ordered transform configuration on both sides.
+
+```bash
+cargo +nightly-2026-07-19 check --locked --target x86_64-fortanix-unknown-sgx \
+  -p azoth-transform --no-default-features
+```
+
 ## Fuzzing
 
 Azoth includes a built-in fuzzer for testing the obfuscation pipeline. The fuzzer generates random seeds and transform combinations, running them against test contracts to discover edge cases and potential issues.

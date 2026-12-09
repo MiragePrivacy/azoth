@@ -7,7 +7,7 @@ use crate::strip::CleanReport;
 use petgraph::Direction;
 use petgraph::graph::NodeIndex;
 use petgraph::visit::{EdgeRef, IntoEdgeReferences};
-use revm::primitives::Bytes;
+use revm_primitives::Bytes;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -449,7 +449,7 @@ mod tests {
     use crate::decoder::Instruction;
     use crate::detection::Section;
     use crate::strip::{Removed, RuntimeSpan};
-    use revm::primitives::B256;
+    use revm_primitives::B256;
 
     fn sample_bundle() -> CfgIrBundle {
         let instructions = vec![
