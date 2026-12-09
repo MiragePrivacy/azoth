@@ -6,7 +6,7 @@ use crate::{
     result::Error,
 };
 use hex::encode;
-use revm::primitives::{B256, Bytes};
+use revm_primitives::{B256, Bytes};
 use serde::{Deserialize, Serialize};
 use sha3::{Digest, Keccak256};
 
@@ -646,7 +646,7 @@ mod tests {
     use super::strip_bytecode;
     use crate::detection::{Section, SectionKind};
     use crate::result::Error;
-    use revm::primitives::B256;
+    use revm_primitives::B256;
     use sha3::{Digest, Keccak256};
     fn section(kind: SectionKind, offset: usize, len: usize) -> Section {
         Section { kind, offset, len }

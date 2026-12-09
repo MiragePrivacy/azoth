@@ -2582,7 +2582,7 @@ mod tests {
     use super::*;
     use crate::detection::{Section, SectionKind};
     use crate::strip::RuntimeSpan;
-    use revm::primitives::B256;
+    use revm_primitives::B256;
 
     fn sample_runtime_section(len: usize) -> Section {
         Section {

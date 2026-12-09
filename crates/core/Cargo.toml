@@ -3,10 +3,14 @@ name = "azoth-core"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+default = ["heimdall-decoder"]
+heimdall-decoder = ["dep:heimdall"]
+
 [dependencies]
 eot.workspace = true
 hex.workspace = true
-heimdall.workspace = true
+heimdall = { workspace = true, optional = true }
 petgraph.workspace = true
 rand.workspace = true
 serde.workspace = true
@@ -14,5 +18,7 @@ sha3.workspace = true
 thiserror.workspace = true
 tiny-keccak.workspace = true
 tracing.workspace = true
-tokio.workspace = true
-revm.workspace = true
+revm-primitives = { version = "=20.2.1", default-features = false, features = ["std", "serde"] }
+
+[dev-dependencies]
+tokio = { version = "1.45", features = ["rt", "macros"] }
