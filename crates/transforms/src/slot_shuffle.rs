@@ -32,7 +32,7 @@ use azoth_core::Opcode;
 use rand::rngs::StdRng;
 use rand::seq::SliceRandom;
 use std::collections::{HashMap, HashSet};
-use tracing::{debug, warn};
+use tracing::debug;
 
 /// Late-stage storage slot permutation.
 #[derive(Default)]
@@ -186,7 +186,7 @@ impl Transform for SlotShuffle {
             // of the same storage variable (the
             // `dispatcher_plus_slot_shuffle` regression probe catches
             // exactly this failure mode).
-            warn!(
+            debug!(
                 "SlotShuffle: skipping due to untraced SSTORE(s) at pc(s): {}",
                 pcs
             );
@@ -194,7 +194,7 @@ impl Transform for SlotShuffle {
         }
 
         if slots_by_width.is_empty() {
-            warn!("SlotShuffle: no eligible slot literals found");
+            debug!("SlotShuffle: no eligible slot literals found");
             return Ok(false);
         }
 
